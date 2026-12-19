@@ -327,33 +327,40 @@ def create_game():
                     message:
                         type: string
     """
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
-    if not data.get("title"):
+    if not isinstance(data, dict):
+        return jsonify({
+            "error": "Invalid input",
+            "message": "A valid JSON object is required"
+        }), 400
+
+    title = data.get("title")
+
+    if not isinstance(title, str) or not title.strip():
         return jsonify({
             "error": "Invalid input",
             "message": "Title is required"
         }), 400
 
-    if not data.get("platforms"):
+    platforms = data.get("platforms")
+
+    if not isinstance(platforms, str) or not platforms.strip():
         return jsonify({
             "error": "Invalid input",
-            "message": "Platform is required"
+            "message": "Platforms is required"
+        }), 400
+
+    players = data.get("players")
+
+    if type(players) is not int or players <= 0:
+        return jsonify({
+            "error": "Invalid input",
+            "message": "Players must be a positive integer"
         }), 400
     
-    if not isinstance(data.get("players"), int) or data.get("players") <= 0:
-        return jsonify({
-            "error": "Invalid input",
-            "message": "Players is required"
-        }), 400
-
-    if not isinstance(data.get("completed"), bool):
-        return jsonify({
-            "error": "Invalid input",
-            "message": "Completed is required"
-        }), 400
-
-    if "completed" not in data:
+    completed = data.get("completed")
+    if not isinstance(completed, bool):
         return jsonify({
             "error": "Invalid input",
             "message": "Completed is required"
@@ -361,11 +368,11 @@ def create_game():
     
     new_game = {
         "id": max(game["id"] for game in games) + 1 if games else 1,
-        "title": data["title"],
-        "platforms": data["platforms"],
-        "players": data["players"],
-        "completed": data["completed"],
-        "boxArtUrl": get_game_cover(data["title"], data["platforms"])
+        "title": title.strip(),
+        "platforms": platforms.strip(),
+        "players": players,
+        "completed": completed,
+        "boxArtUrl": get_game_cover(title.strip(), platforms.strip())
     }
     games.append(new_game)
     return jsonify(new_game), 201
@@ -382,20 +389,39 @@ def update_game(game_id):
         in: path
         required: true
         type: integer
+        description: The ID of the game to update
+
       - name: body
         in: body
         required: true
         schema:
           type: object
+          required:
+            - title
+            - platforms
+            - players
+            - completed
           properties:
             title:
               type: string
+              description: The title of the game
+
             platforms:
               type: string
+              description: The platform the game is available on
+
             players:
               type: integer
+              description: The number of players supported
+
             completed:
               type: boolean
+              description: Whether the game has been completed
+
+            boxArtUrl:
+              type: string
+              description: The URL of the game's box art
+
     responses:
         200:
             description: The updated game
@@ -412,6 +438,9 @@ def update_game(game_id):
                         type: integer
                     completed:
                         type: boolean
+                    boxArtUrl:
+                        type: string
+
         400:
             description: Invalid input
             schema:
@@ -421,6 +450,7 @@ def update_game(game_id):
                         type: string
                     message:
                         type: string
+
         404:
             description: Game not found
             schema:
@@ -431,37 +461,55 @@ def update_game(game_id):
                     message:
                         type: string
     """
-    data = request.get_json()
-
     game = next((game for game in games if game["id"] == game_id), None)
     if not game:
         return jsonify({"error": "Game not found", "message": "The requested game does not exist"}), 404
+    
+    data = request.get_json(silent=True)
 
-    if not data.get("title"):
+    if not isinstance(data, dict) or not data:
         return jsonify({
             "error": "Invalid input",
-            "message": "No data provided"
+            "message": "A valid JSON object is required"
         }), 400
-    if not data.get("platforms"):
+
+    title = data.get("title")
+
+    if not isinstance(title, str) or not title.strip():
         return jsonify({
             "error": "Invalid input",
-            "message": "No platform provided"
+            "message": "Invalid title provided"
         }), 400
-    if not isinstance(data.get("completed"), bool):
+    
+    platforms = data.get("platforms")
+
+    if not isinstance(platforms, str) or not platforms.strip():
         return jsonify({
             "error": "Invalid input",
-            "message": "Invalid completed status provided"
+            "message": "Invalid platforms provided"
         }), 400
-    if not isinstance(data.get("players"), int) or data.get("players") <= 0:
+
+    players = data.get("players")
+
+    if type(players) is not int or players <= 0:
         return jsonify({
             "error": "Invalid input",
             "message": "Invalid number of players provided"
         }), 400
+    
+    completed = data.get("completed")
+   
+    if not isinstance(completed, bool):
+        return jsonify({
+            "error": "Invalid input",
+            "message": "Invalid completed status provided"
+        }), 400
+    
 
-    game["title"] = data["title"]
-    game["platforms"] = data["platforms"]
-    game["players"] = data["players"]
-    game["completed"] = data["completed"]
+    game["title"] = title.strip()
+    game["platforms"] = platforms.strip()
+    game["players"] = players
+    game["completed"] = completed
     game["boxArtUrl"] = data.get("boxArtUrl", game.get("boxArtUrl"))
 
     return jsonify(game), 200
@@ -479,21 +527,9 @@ def delete_game(game_id):
         required: true
         type: integer
     responses:
-        200:
-            description: The deleted game
-            schema:
-                type: object
-                properties:
-                    id:
-                        type: integer
-                    title:
-                        type: string
-                    platforms:
-                        type: string
-                    players:
-                        type: integer
-                    completed:
-                        type: boolean
+        204:
+            description: The game has been successfully deleted
+           
         404:
             description: Game not found
             schema:
